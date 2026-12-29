@@ -124,6 +124,54 @@ sealed class MonitorLoop
     public readonly object Gate = new();
     public readonly (double t, Vector2 raw, Vector2 clean)[] Samples = new (double, Vector2, Vector2)[2400];
     public int Head;
+    readonly MatchRefresh refresh = new();
+    public volatile bool Refreshing;
+    public long LastRefresh, LastSkipped;
+    public bool Pending => refresh.Waiting;
+    public void ObserveMatch(int pid, long now)
+    {
+        if (refresh.Observe(pid, now))
+            RequestRefresh();
+    }
+    public void RequestRefresh()
+    {
+        refresh.CancelPending();
+        if (WantOutput && Slot > 0 && OutSlot == 0 && !Refreshing)
+            refresh.Request(Environment.TickCount64);
+    }
+    public void ResetMatches() => refresh.Reset();
+
+    // Never restart a USB device. Only disconnect the pad this worker owns.
+    // Keep the physical controller in its current slot and leave HidHide alone.
+    void ReconnectOutput(ref Bridge? bridge)
+    {
+        Refreshing = true;
+        try
+        {
+            OutSlot = -1;
+            bridge!.Dispose();
+            bridge = null;
+            // Wait for Windows to publish the removal before adding the new pad.
+            long start = Environment.TickCount64;
+            while (!Stop && WantOutput)
+            {
+                long elapsed = Environment.TickCount64 - start;
+                if (elapsed >= 300 && Pad.Read(0, out _) != 0)
+                {
+                    bridge = new Bridge();
+                    if (bridge.VirtualSlot != 0)
+                        throw new InvalidOperationException("Could not restore Player 1. Check for other controllers and restart setup.");
+                    OutSlot = 0;
+                    Interlocked.Exchange(ref LastRefresh, Environment.TickCount64);
+                    return;
+                }
+                if (elapsed > 1800)
+                    throw new InvalidOperationException("Player 1 did not become free. Check for other controllers and restart setup.");
+                Thread.Sleep(20);
+            }
+        }
+        finally { Refreshing = false; }
+    }
     public void Run()
     {
         Bridge? b = null;
@@ -181,6 +229,19 @@ sealed class MonitorLoop
                         continue;
                     }
                     var result = filter.Tick(t, p.Stick);
+                    if (b != null && refresh.Waiting)
+                    {
+                        bool neutral = p.Stick.LengthSquared() <= .04f * .04f && result.LengthSquared() <= .04f * .04f &&
+                            p.buttons == 0 && p.lt == 0 && p.rt == 0 && p.rx == 0 && p.ry == 0;
+                        if (refresh.Ready(Environment.TickCount64, neutral))
+                        {
+                            ReconnectOutput(ref b);
+                            filter = new();
+                            continue; // Get fresh input after the reconnect.
+                        }
+                        if (!refresh.Waiting && WantOutput)
+                            Interlocked.Exchange(ref LastSkipped, Environment.TickCount64);
+                    }
                     b?.Forward(p, result);
                     lock (Gate)
                     {

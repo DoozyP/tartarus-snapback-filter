@@ -2,7 +2,9 @@
 
 **A Windows app for the Razer Tartarus V2 Pro in League of Legends.** If your champion turns around when you release the thumbstick, this app filters the brief bounce across center while keeping 360° analog movement.
 
-[Download the Windows x64 preview](https://github.com/DoozyP/tartarus-snapback-filter/releases) · [Two-page setup guide](docs/setup-guide.pdf) · [Build from source](#build-from-source)
+[Download the Windows x64 preview](https://github.com/DoozyP/tartarus-snapback-filter/releases/tag/v0.2.0-preview.1) · [Two-page setup guide](docs/setup-guide.pdf) · [Build from source](#build-from-source)
+
+**New in v0.2.0-preview.1** — The filter can reconnect its virtual controller when a new match loads. If your champion stops responding between games, try [Match refresh](#match-refresh) before unplugging the keypad. This change has passed simulations and still needs in-game confirmation.
 
 ![After a full-left release the physical stick briefly hits 87% right while the filtered stick settles at center.](docs/release-trace.png)
 
@@ -18,11 +20,17 @@ On the original test keypad, the stick was steady at rest but bounced far enough
 
 ## Start a session
 
-1. Extract the release ZIP and open **Tartarus Filter - Player 1.exe**. Click **Start for League** before entering a game.
-2. Unplug the Tartarus. Wait for **Player 1 reserved**. If you see **Free up player 1**, temporarily disconnect other controllers.
-3. Plug the Tartarus back into the same port. Wait for **Active for League**. Keep the app open or minimized.
+1. Close any older version between matches. Extract the release ZIP, open **Tartarus Filter - Player 1.exe** and click **Start for League** before entering a game.
+2. If you see **Free up player 1**, unplug the Tartarus and temporarily disconnect other controllers. Once you see **Player 1 reserved**, plug the Tartarus back into the same port.
+3. Wait for **Active for League**. Keep the app open or minimized.
 4. Enable **Directional Movement** in League and try **Practice Tool** first. Push left, release, then repeat to the right. Check that your champion stops and that intentional changes of direction still work.
-5. When finished, leave the game and click **Stop for League** or close the app normally. This removes its temporary HidHide rule and disconnects the virtual pad.
+5. Leave the filter active between matches. After the last game, click **Stop for League** or close the app normally. This removes its temporary HidHide rule and disconnects the virtual pad.
+
+### Match refresh
+
+Start the filter before the first match. The initial Player 1 setup may still require one cable reconnect. With **Refresh Player 1 once when a new match loads** checked, the filter watches for a new League game process ID. About ten seconds later, it briefly reconnects its own virtual Xbox controller. Physical USB devices and HidHide rules stay in place. The refresh waits for 250 ms of idle controls and skips if they remain busy for six seconds. Uncheck the box for manual use only.
+
+Look for **Player 1 refreshed at** to confirm Windows saw the new virtual pad. If the champion still won't move, release the controls and click **Refresh pad** once after loading. Check movement and snapback in a second Practice Tool match with the filter still running. A Windows reconnect alone cannot confirm game input.
 
 The connection order matters. In the initial test, the virtual controller connected second and the champion didn't move. The Player 1 build connects the virtual controller first. Other Windows tools may still list the physical pad first.
 
@@ -30,7 +38,7 @@ The connection order matters. In the initial test, the virtual controller connec
 
 | Symptom | What to check |
 | --- | --- |
-| No movement | Check the game path, **Directional Movement**, and **Active for League**. Repeat the connection sequence before starting a fresh practice session. |
+| No movement | Check the game path, **Directional Movement**, and **Active for League**. Release the controls and click **Refresh pad** once after loading. If needed, repeat setup between games. |
 | Still turning back | Flick the stick and click **Freeze graph**. Orange shows the physical signal. Green should settle at zero. **Resume graph** restarts the display. |
 | Existing HidHide rules | The app won't merge other configurations. Do not clear unrelated rules to force setup. |
 | App closed unexpectedly | Reopen it, complete the same setup, then click **Stop for League**. If the rule remains, inspect the League entry in HidHide. Disabling device hiding affects all HidHide rules. [HidHide controls and recovery](https://docs.nefarius.at/projects/HidHide/CLI-Usage/) |
@@ -54,6 +62,6 @@ dotnet run --project tests/Tests.csproj -c Release
 dotnet publish src/TartarusFilter.csproj -c Release -o artifacts/publish
 ```
 
-The tests use synthetic input and a simulated HidHide command runner. They cover 150 releases across six directions, five polling intervals and five sample offsets, plus held reversals, turns, recovery and conflicting rules. They require neither drivers nor a connected keypad.
+The tests use synthetic input and a simulated HidHide command runner. They cover 150 releases across six directions, five polling intervals and five sample offsets, plus held reversals, turns, recovery and conflicting rules. Match tests check scheduling, duplicate requests, idle time, expiry and cancellation. No drivers or keypad are required for these tests.
 
 The ZIP contains the unsigned framework-dependent executable, the setup guide and [third-party notices](THIRD-PARTY-NOTICES.txt). Compare the ZIP's SHA-256 with the value on the release page before running it.

@@ -5,6 +5,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Filter.cs;../src/Route.cs" />
+    <Compile Include="../src/Filter.cs;../src/Route.cs;../src/MatchRefresh.cs" />
   </ItemGroup>
 </Project>

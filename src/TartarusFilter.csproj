@@ -7,7 +7,7 @@
     <RootNamespace>TartarusFilter</RootNamespace>
     <Product>Tartarus Filter for League</Product>
     <Description>Left stick snapback filter and live signal viewer for the Tartarus V2 Pro</Description>
-    <Version>0.1.0</Version>
+    <Version>0.2.0-preview.1</Version>
     <Nullable>enable</Nullable>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>

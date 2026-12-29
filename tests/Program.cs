@@ -39,7 +39,41 @@ static class Program
         Console.WriteLine("Holds, turns, intentional reversals and recovery passed.");
         TestRoute();
         Console.WriteLine("HidHide simulation passed, including cleanup and conflict handling.");
+        TestMatches();
+        Console.WriteLine("Per-match refresh, idle gating, expiry and cancellation passed.");
         return 0;
+    }
+
+    static void TestMatches()
+    {
+        var next = new MatchRefresh();
+        Assert(!next.Observe(0, 0), "Lobby triggered a refresh");
+        Assert(!next.Observe(101, 2000), "Did not wait for loading");
+        Assert(!next.Observe(101, 11999), "Refreshed too early");
+        Assert(next.Observe(101, 12000), "Missed first match");
+        Assert(!next.Observe(101, 15000), "Refreshed twice");
+        Assert(!next.Observe(0, 16000) && !next.Observe(101, 17000) &&
+            !next.Observe(101, 28000), "Brief loss of process visibility caused a duplicate");
+        Assert(!next.Observe(30260, 30000) && next.Observe(30260, 40000),
+            "Second match did not get a fresh Player 1");
+        Assert(!next.Observe(30261, 41000) && !next.Observe(30261, 90000),
+            "Late refresh after a long suspension");
+        next.Reset();
+        Assert(!next.Observe(30261, 91000) && !next.Observe(30261, 110000),
+            "Joined an already-running game and interrupted it");
+        Assert(!next.Observe(30262, 120000), "Refreshed before user override");
+        next.CancelPending();
+        Assert(!next.Observe(30262, 130000), "Manual refresh did not cancel the scheduled one");
+
+        Assert(next.Request(1000) && !next.Request(1001), "Repeated click queued two refreshes");
+        Assert(!next.Ready(1100, true) && !next.Ready(1300, false), "Interrupted active input");
+        Assert(!next.Ready(1350, true) && !next.Ready(1599, true), "Ignored neutral interval");
+        Assert(next.Ready(1600, true) && !next.Ready(1800, true), "Expected one refresh at rest");
+        Assert(next.Request(2000) && !next.Ready(2050, false) && !next.Ready(9000, true) &&
+            !next.Waiting, "Request never expired");
+        next.Request(10500);
+        next.Reset();
+        Assert(!next.Waiting && !next.Ready(11000, true), "Stop left a pending refresh");
     }
 
     static void TestRelease(Vector2 axis, double step, double phase)
