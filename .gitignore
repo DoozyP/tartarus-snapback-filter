@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.csv
+*.log
+*.zip
+*.exe
+*.dll
+*.pdb
+artifacts/
+publish/
+Thumbs.db
+.env*
